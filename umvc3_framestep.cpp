@@ -5,9 +5,14 @@
 
 // Addresses
 uint64_t sMvc3MainPtr = 0x140E177E8; // umvc3.exe+E177E8
+uint64_t sMvc3ManagerPtr = 0x140D510A0; // umvc3.exe+D510A0
+uint64_t sCharacterPtr = 0x140D44A70; // umvc3.exe+D44A70
 
 // Offsets
 static constexpr uintptr_t mFps_offset = 0x50;
+static constexpr uintptr_t BattleSetting_offset = 0x40;
+static constexpr uintptr_t GameMode_offset = 0x34C;
+static constexpr uintptr_t P1ChrNode_offset = 0x58;
 
 // Config
 static int KEY_PAUSE = VK_F1;
@@ -19,6 +24,22 @@ static float* GetMFps()
 {
     uintptr_t sMvc3Main = *(uintptr_t*)sMvc3MainPtr;
     return (float*)(sMvc3Main + mFps_offset);
+}
+
+bool IsTrainingMode()
+{
+    uint64_t sMvc3Manager = *(uint64_t*)sMvc3ManagerPtr;
+    if (!sMvc3Manager) return false;
+    uint64_t sBattleSetting = *(uint64_t*)(sMvc3Manager + BattleSetting_offset);
+    if (!sBattleSetting) return false;
+    int GameMode = *(int*)(sBattleSetting + GameMode_offset);
+    if (GameMode != 5) return false;
+
+    // Check if in match
+    uint64_t sCharacter = *(uint64_t*)sCharacterPtr;
+    if (!sCharacter) return false;
+    uint64_t P1ChrNode = *(uint64_t*)(sCharacter + P1ChrNode_offset);
+    return P1ChrNode != 0;
 }
 
 void LoadConfig()
@@ -36,6 +57,18 @@ DWORD WINAPI InputThread(LPVOID)
 {
     while (true)
     {
+        if (!IsTrainingMode())
+        {
+            // If we were paused and left training mode, restore fps
+            if (isPaused)
+            {
+                isPaused = false;
+                *GetMFps() = 60.0f;
+            }
+            Sleep(1);
+            continue;
+        }
+
         float* mFps = GetMFps();
 
         // Toggle pause
