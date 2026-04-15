@@ -56,7 +56,7 @@ void LoadConfig()
     wchar_t iniPath[MAX_PATH];
     GetModuleFileNameW(nullptr, iniPath, MAX_PATH);
     wcsrchr(iniPath, L'\\')[1] = L'\0';
-    wcscat(iniPath, L"FrameStepper.ini");
+    wcscat(iniPath, L"umvc3_framestep.ini");
 
     KEY_PAUSE = GetPrivateProfileIntW(L"Keybinds", L"PauseKey", VK_F1, iniPath);
     KEY_ADVANCE = GetPrivateProfileIntW(L"Keybinds", L"AdvanceKey", VK_F2, iniPath);
