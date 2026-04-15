@@ -7,7 +7,11 @@
     </ProjectConfiguration>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="kiero\kiero.cpp" />
     <ClCompile Include="umvc3_framestep.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="kiero\kiero.h" />
   </ItemGroup>
   <PropertyGroup Label="Globals">
     <VCProjectVersion>17.0</VCProjectVersion>
@@ -51,7 +55,7 @@
       <OptimizeReferences>true</OptimizeReferences>
       <!-- Links against the prebuilt x64 MinHook lib -->
       <AdditionalLibraryDirectories>$(SolutionDir)minhook\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>kernel32.lib;user32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>kernel32.lib;libMinHook.x64.lib;user32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
     <!-- Post-build: copy output and rename to .asi in the same bin\ folder -->
     <PostBuildEvent>
