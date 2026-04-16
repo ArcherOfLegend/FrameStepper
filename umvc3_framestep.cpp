@@ -17,20 +17,18 @@ uint64_t sGameConfigPtr = 0x140D50F88; // umvc3.exe+D50F88
 uint64_t ShowLoadingAddr = 0x140253380; // spawns uUiPreMenu popup
 uint64_t SetTextFunc = 0x1402CE750; // sets popup text via MSD message ID
 
+// vtable entry for sMvc3Main::move
+static constexpr uintptr_t MOVE_VTABLE_ENTRY = 0x140B091F0;
+
 // Hook site: CALL at umvc3.exe+31CD59 calls sub_1402CE750
 static constexpr uintptr_t HOOK_CALL_SITE = 0x14031CD59;
 
-// Offsets from sMvc3Main
-static constexpr uintptr_t mFps_offset = 0x50;  // float — game speed
-
 // Offsets from sMvc3Manager
-static constexpr uintptr_t BattleSetting_offset = 0x40;  // ptr to sBattleSetting
-
-// Offsets from sBattleSetting
-static constexpr uintptr_t GameMode_offset = 0x34C; // int — 5 = Training Mode
+static constexpr uintptr_t BattleSetting_offset = 0x40;
+static constexpr uintptr_t GameMode_offset = 0x34C;
 
 // Offsets from sCharacter
-static constexpr uintptr_t P1ChrNode_offset = 0x58;  // ptr — null when not in match
+static constexpr uintptr_t P1ChrNode_offset = 0x58;
 
 // Message IDs (0-indexed from ColorExpand msg_sys_menu_en.msd)
 static constexpr int32_t MSG_NOW_LOADING = 0x762; // "NOW LOADING"
@@ -41,11 +39,23 @@ static int KEY_PAUSE = VK_F1;
 static int KEY_ADVANCE = VK_F2;
 
 static bool isPaused = false;
+static bool advanceFrame = false;
 
-static float* GetMFps()
+typedef void(__fastcall* Move_t)(void*);
+Move_t oMove = nullptr;
+
+void __fastcall HookedMove(void* sMvc3Main)
 {
-    uintptr_t sMvc3Main = *(uintptr_t*)sMvc3MainPtr;
-    return (float*)(sMvc3Main + mFps_offset);
+    if (isPaused)
+    {
+        if (advanceFrame)
+        {
+            advanceFrame = false;
+            oMove(sMvc3Main);
+        }
+        return;
+    }
+    oMove(sMvc3Main);
 }
 
 bool IsTrainingMode()
@@ -67,7 +77,7 @@ void LoadConfig()
     wchar_t iniPath[MAX_PATH];
     GetModuleFileNameW(nullptr, iniPath, MAX_PATH);
     wcsrchr(iniPath, L'\\')[1] = L'\0';
-    wcscat(iniPath, L"FrameStepper.ini");
+    wcscat(iniPath, L"umvc3_framestep.ini");
 
     KEY_PAUSE = GetPrivateProfileIntW(L"Keybinds", L"PauseKey", VK_F1, iniPath);
     KEY_ADVANCE = GetPrivateProfileIntW(L"Keybinds", L"AdvanceKey", VK_F2, iniPath);
@@ -97,32 +107,22 @@ DWORD WINAPI InputThread(LPVOID)
         if (!IsTrainingMode())
         {
             if (isPaused)
-            {
                 isPaused = false;
-                *GetMFps() = 60.0f;
-            }
             Sleep(1);
             continue;
         }
-
-        float* mFps = GetMFps();
 
         // Toggle pause
         if (GetAsyncKeyState(KEY_PAUSE) & 1)
         {
             isPaused = !isPaused;
-            *mFps = isPaused ? 0.0f : 60.0f;
             if (isPaused)
                 ShowPopup();
         }
 
         // Advance one frame while paused
         if (isPaused && (GetAsyncKeyState(KEY_ADVANCE) & 1))
-        {
-            *mFps = 60.0f;
-            Sleep(16);
-            *mFps = 0.0f;
-        }
+            advanceFrame = true;
 
         Sleep(1);
     }
@@ -132,8 +132,15 @@ DWORD WINAPI InputThread(LPVOID)
 void OnInitializeHook()
 {
     LoadConfig();
+
+    // Hook sMvc3Main::move via vtable patch
+    oMove = (Move_t)(*(uintptr_t*)MOVE_VTABLE_ENTRY);
+    Patch((void*)MOVE_VTABLE_ENTRY, (uintptr_t)HookedMove);
+
+    // Hook SetText call site for PAUSED indicator
     Trampoline* tramp = Trampoline::MakeTrampoline(GetModuleHandle(nullptr));
     InjectHook(HOOK_CALL_SITE, tramp->Jump(HookedSetText), HookType::Call);
+
     CreateThread(nullptr, 0, InputThread, nullptr, 0, nullptr);
 }
 
