@@ -1,5 +1,5 @@
 # UMvC3 FrameStepper
-A frame advance mod for Ultimate Marvel vs. Capcom 3. Pause the game and step through gameplay one frame at a time. Heads up, this is kinda buggy and breaks effect rendering, shouldn't affect gameplay though.
+A frame advance mod for Ultimate Marvel vs. Capcom 3. Pause the game and step through gameplay one frame at a time. Doesn't break effect rendering anymore, next stop: UI!
 
 
 Drop `umvc3_framestep.asi` and `umvc3_framestep.ini` as well as the nativePCx64 folder into your UMVC3 game directory.
